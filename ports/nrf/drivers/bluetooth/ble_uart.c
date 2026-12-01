@@ -278,6 +278,8 @@ void ble_uart_init0(void) {
 
     m_connected = false;
 
+    // A soft reset switches advertising back on
+    m_advertise = true;
     ble_uart_advertise();
 }
 
