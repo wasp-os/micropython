@@ -298,27 +298,27 @@ void ble_uart_advertise(void) {
 #endif // BLUETOOTH_WEBBLUETOOTH_REPL
 }
 
-// Stop advertising and hang up, so that nobody can find or use the
-// console; or advertise again.
-void ble_uart_advertising_set(bool advertise) {
-    if (advertise == m_advertise) {
-        return;
+// Switch advertising off, so that nobody can find the console, or on
+// again. With disconnect, also hang up a connected central; if advertising
+// is on, a disconnect starts it again.
+void ble_uart_advertising_set(bool advertise, bool disconnect) {
+    if (advertise != m_advertise) {
+        m_advertise = advertise;
+        if (advertise) {
+            if (!m_connected) {
+                ble_uart_advertise();
+            }
+        } else {
+            ble_drv_advertise_stop();
+        }
     }
-    m_advertise = advertise;
-    if (advertise) {
-        if (!m_connected) {
-            ble_uart_advertise();
-        }
-    } else {
-        ble_drv_advertise_stop();
-        if (m_connected) {
-            // Drop console output from now on: until the disconnect event,
-            // notifications on the closing link fail, and the exception
-            // that raises from inside the console output is fatal.
-            m_cccd_enabled = false;
-            (void)sd_ble_gap_disconnect(ble_uart_peripheral.conn_handle,
-                BLE_HCI_REMOTE_USER_TERMINATED_CONNECTION);
-        }
+    if (disconnect && m_connected) {
+        // Drop console output from now on: until the disconnect event,
+        // notifications on the closing link fail, and the exception
+        // that raises from inside the console output is fatal.
+        m_cccd_enabled = false;
+        (void)sd_ble_gap_disconnect(ble_uart_peripheral.conn_handle,
+            BLE_HCI_REMOTE_USER_TERMINATED_CONNECTION);
     }
 }
 
