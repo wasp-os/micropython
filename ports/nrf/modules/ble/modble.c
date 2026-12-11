@@ -103,6 +103,13 @@ static mp_obj_t ble_obj_repl_disconnect(void) {
     return mp_const_none;
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_repl_disconnect_obj, ble_obj_repl_disconnect);
+
+/// \method repl_connected()
+/// Get whether a host is connected to the BLE REPL.
+static mp_obj_t ble_obj_repl_connected(void) {
+    return mp_obj_new_bool(ble_uart_connected());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_repl_connected_obj, ble_obj_repl_connected);
 #endif
 
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_enable_obj, ble_obj_enable);
@@ -119,6 +126,7 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     #if MICROPY_PY_BLE_NUS
     { MP_ROM_QSTR(MP_QSTR_repl_advertise), MP_ROM_PTR(&ble_obj_repl_advertise_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
+    { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },
     #endif
 };
 
