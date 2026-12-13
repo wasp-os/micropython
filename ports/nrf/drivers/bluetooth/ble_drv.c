@@ -405,6 +405,10 @@ bool ble_drv_characteristic_add(ubluepy_characteristic_obj_t * p_char_obj) {
 bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params) {
     SD_TEST_OR_ENABLE();
 
+    // Stop advertising first: the SoftDevice uses adv_data while it
+    // advertises, and does not take new advertising data until it stops.
+    ble_drv_advertise_stop();
+
     uint8_t byte_pos = 0;
 
     static uint8_t adv_data[BLE_GAP_ADV_MAX_SIZE];
@@ -620,8 +624,6 @@ bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params) {
     }
 #endif
     BLE_DRIVER_LOG("Set Adv data size: " UINT_FMT "\n", byte_pos);
-
-    ble_drv_advertise_stop();
 
 #if (BLUETOOTH_SD == 110)
     err_code = sd_ble_gap_adv_start(&m_adv_params);
