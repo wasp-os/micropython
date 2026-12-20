@@ -195,6 +195,8 @@ typedef enum _ubluepy_prop_t {
 typedef enum _ubluepy_attr_t {
     UBLUEPY_ATTR_CCCD           = 0x01,
     UBLUEPY_ATTR_SCCD           = 0x02,
+    // Only for a link encrypted with a key from pairing with a PIN
+    UBLUEPY_ATTR_SECURE         = 0x04,
 } ubluepy_attr_t;
 
 #endif // UBLUEPY_H__

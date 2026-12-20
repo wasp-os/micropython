@@ -67,6 +67,7 @@
 
 #if (MICROPY_PY_BLE_NUS)
 #include "ble_uart.h"
+#include "ble_pair.h"
 #endif
 
 #if MICROPY_PY_MACHINE_SOFT_PWM
@@ -133,6 +134,10 @@ soft_reset:
 
     mp_init();
     readline_init0();
+
+    #if MICROPY_PY_BLE_PAIR
+    ble_pair_init0();
+    #endif
 
     #if MICROPY_PY_MACHINE_SPI
     spi_init0();

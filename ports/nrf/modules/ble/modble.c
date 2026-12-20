@@ -35,6 +35,7 @@
 #include "ble_drv.h"
 #if MICROPY_PY_BLE_NUS
 #include "ble_uart.h"
+#include "ble_pair.h"
 #endif
 
 /// \method enable()
@@ -96,6 +97,25 @@ static mp_obj_t ble_obj_repl_advertise(size_t n_args, const mp_obj_t *args) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(ble_obj_repl_advertise_obj, 0, 1, ble_obj_repl_advertise);
 
+#if MICROPY_PY_BLE_PAIR
+/// \method pair(callback, queue, bonds)
+/// Queue what a host sends in the bytearray queue, and call callback(None)
+/// as scheduled code to take it with pair_read(). bonds is a bytearray of
+/// 52 bytes a bond, kept up to date for Python to store.
+static mp_obj_t ble_obj_pair(mp_obj_t callback, mp_obj_t queue, mp_obj_t bonds) {
+    ble_pair_callback_set(callback, queue, bonds);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_3(ble_obj_pair_obj, ble_obj_pair);
+
+/// \method pair_read()
+/// Take the records queued since the last call, as bytes.
+static mp_obj_t ble_obj_pair_read(void) {
+    return ble_pair_read();
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_pair_read_obj, ble_obj_pair_read);
+#endif
+
 /// \method mtu()
 /// The ATT MTU: (agreed on this connection, the most this build takes,
 /// the RAM start the SoftDevice asked for).
@@ -136,6 +156,10 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     #if MICROPY_PY_BLE_NUS
     { MP_ROM_QSTR(MP_QSTR_repl_advertise), MP_ROM_PTR(&ble_obj_repl_advertise_obj) },
     { MP_ROM_QSTR(MP_QSTR_mtu), MP_ROM_PTR(&ble_obj_mtu_obj) },
+    #if MICROPY_PY_BLE_PAIR
+    { MP_ROM_QSTR(MP_QSTR_pair), MP_ROM_PTR(&ble_obj_pair_obj) },
+    { MP_ROM_QSTR(MP_QSTR_pair_read), MP_ROM_PTR(&ble_obj_pair_read_obj) },
+    #endif
     { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },
     #endif

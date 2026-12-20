@@ -104,3 +104,6 @@
 [submodule "lib/psoc-edge/async-transfer"]
 	path = lib/psoc-edge/async-transfer
 	url = https://github.com/Infineon/async-transfer.git
+[submodule "lib/micro-ecc"]
+	path = lib/micro-ecc
+	url = https://github.com/kmackay/micro-ecc

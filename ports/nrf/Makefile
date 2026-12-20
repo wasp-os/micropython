@@ -73,6 +73,12 @@ include ../../extmod/extmod.mk
 
 GIT_SUBMODULES += lib/CMSIS_6 lib/nrfx lib/tinyusb
 
+# LE Secure Connections pairing needs P-256 key exchange, from micro-ecc
+MICROPY_BLE_LESC ?= 0
+ifeq ($(MICROPY_BLE_LESC),1)
+GIT_SUBMODULES += lib/micro-ecc
+endif
+
 MICROPY_VFS_FAT ?= 0
 
 CROSS_COMPILE ?= arm-none-eabi-
@@ -251,7 +257,22 @@ SRC_C += \
 	drivers/ticker.c \
 	drivers/bluetooth/ble_drv.c \
 	drivers/bluetooth/ble_uart.c \
+	drivers/bluetooth/ble_pair.c \
 	$(wildcard $(BOARD_DIR)/*.c) \
+
+ifeq ($(MICROPY_BLE_LESC),1)
+CFLAGS += -DMICROPY_PY_BLE_LESC=1
+# P-256 runs in the Bluetooth interrupt, wherever the stack is then:
+# micro-ecc needs about 1 KB on top of the usual margin
+CFLAGS += -DMICROPY_STACK_CHECK_MARGIN=1536
+CFLAGS += -DuECC_SUPPORTS_secp160r1=0 -DuECC_SUPPORTS_secp192r1=0 \
+	-DuECC_SUPPORTS_secp224r1=0 -DuECC_SUPPORTS_secp256k1=0 \
+	-DuECC_SUPPORT_COMPRESSED_POINT=0 -DuECC_OPTIMIZATION_LEVEL=2 \
+	-DuECC_VLI_NATIVE_LITTLE_ENDIAN=1
+INC += -I$(TOP)/lib/micro-ecc
+SRC_LIB_C += lib/micro-ecc/uECC.c
+$(BUILD)/lib/micro-ecc/uECC.o: CFLAGS += -Wno-builtin-declaration-mismatch -Wno-unused-function
+endif
 
 ifeq ($(MCU_SUB_VARIANT), nrf52840)
 # Add support for USB using TinyUSB.

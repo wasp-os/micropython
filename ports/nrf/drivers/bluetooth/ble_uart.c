@@ -29,6 +29,7 @@
 #include <string.h>
 #include "ble_uart.h"
 #include "ringbuffer.h"
+#include "ble_pair.h"
 #include "shared/runtime/interrupt_char.h"
 #include "py/mphal.h"
 #include "py/runtime.h"
@@ -42,6 +43,8 @@
 #include "ble_gap.h"
 #include "ble_hci.h"
 #include "nrf_error.h"
+
+#define NUS_ATTR_SECURE (MICROPY_HW_NUS_SECURE ? UBLUEPY_ATTR_SECURE : 0)
 
 static ubluepy_uuid_obj_t uuid_obj_service = {
     .base.type = &ubluepy_uuid_type,
@@ -71,14 +74,14 @@ static ubluepy_characteristic_obj_t ble_uart_char_rx = {
     .base.type = &ubluepy_characteristic_type,
     .p_uuid = &uuid_obj_char_rx,
     .props = UBLUEPY_PROP_WRITE | UBLUEPY_PROP_WRITE_WO_RESP,
-    .attrs = 0,
+    .attrs = NUS_ATTR_SECURE,
 };
 
 static ubluepy_characteristic_obj_t ble_uart_char_tx = {
     .base.type = &ubluepy_characteristic_type,
     .p_uuid = &uuid_obj_char_tx,
     .props = UBLUEPY_PROP_NOTIFY,
-    .attrs = UBLUEPY_ATTR_CCCD,
+    .attrs = UBLUEPY_ATTR_CCCD | NUS_ATTR_SECURE,
 };
 
 static ubluepy_peripheral_obj_t ble_uart_peripheral = {
@@ -212,6 +215,10 @@ void ble_uart_init0(void) {
     uint8_t uuid_vs_idx;
 
     (void)ble_drv_uuid_add_vs(base_uuid, &uuid_vs_idx);
+
+    #if MICROPY_PY_BLE_PAIR
+    ble_pair_start();
+    #endif
 
     uuid_obj_service.uuid_vs_idx = uuid_vs_idx;
     uuid_obj_char_tx.uuid_vs_idx = uuid_vs_idx;

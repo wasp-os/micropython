@@ -33,6 +33,7 @@
 #include "py/mphal.h"
 #include "py/runtime.h"
 #include "ble_drv.h"
+#include "ble_pair.h"
 #include "nrf_sdm.h"
 #include "nrf_error.h"
 #include "ble_gap.h"
@@ -380,6 +381,9 @@ bool ble_drv_characteristic_add(ubluepy_characteristic_obj_t * p_char_obj) {
         memset(&cccd_md, 0, sizeof(cccd_md));
         BLE_GAP_CONN_SEC_MODE_SET_OPEN(&cccd_md.read_perm);
         BLE_GAP_CONN_SEC_MODE_SET_OPEN(&cccd_md.write_perm);
+        if (p_char_obj->attrs & UBLUEPY_ATTR_SECURE) {
+            BLE_GAP_CONN_SEC_MODE_SET_ENC_WITH_MITM(&cccd_md.write_perm);
+        }
         cccd_md.vloc = BLE_GATTS_VLOC_STACK;
         char_md.p_cccd_md = &cccd_md;
     } else {
@@ -394,6 +398,10 @@ bool ble_drv_characteristic_add(ubluepy_characteristic_obj_t * p_char_obj) {
 
     BLE_GAP_CONN_SEC_MODE_SET_OPEN(&attr_md.read_perm);
     BLE_GAP_CONN_SEC_MODE_SET_OPEN(&attr_md.write_perm);
+    if (p_char_obj->attrs & UBLUEPY_ATTR_SECURE) {
+        BLE_GAP_CONN_SEC_MODE_SET_ENC_WITH_MITM(&attr_md.read_perm);
+        BLE_GAP_CONN_SEC_MODE_SET_ENC_WITH_MITM(&attr_md.write_perm);
+    }
 
     attr_md.vloc    = BLE_GATTS_VLOC_STACK;
     attr_md.rd_auth = 0;
@@ -1011,6 +1019,11 @@ static void tx_complete(uint8_t count) {
 }
 
 static void ble_evt_handler(ble_evt_t * p_ble_evt) {
+#if MICROPY_PY_BLE_PAIR
+    if (ble_pair_on_ble_evt(p_ble_evt)) {
+        return;
+    }
+#endif
 // S132 event ranges.
 // Common 0x01 -> 0x0F
 // GAP    0x10 -> 0x2F
