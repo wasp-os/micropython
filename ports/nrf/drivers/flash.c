@@ -26,7 +26,7 @@
 
 #include "py/mpconfig.h"
 
-#if (MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE || MICROPY_MBFS) && BLUETOOTH_SD
+#if (MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE || MICROPY_MBFS || MICROPY_VFS_ROM) && BLUETOOTH_SD
 
 #include "drivers/flash.h"
 #include "drivers/bluetooth/ble_drv.h"
@@ -92,6 +92,23 @@ void flash_page_erase(uint32_t pageaddr) {
     }
 }
 
+// Write words to a word-aligned address, up to a page per SoftDevice call
+void flash_write_words(uint32_t dst, const uint32_t *src, uint32_t num_words) {
+    while (num_words) {
+        uint32_t n = num_words;
+        if (n > FLASH_PAGESIZE / 4) {
+            n = FLASH_PAGESIZE / 4;
+        }
+        operation_init();
+        uint32_t result = sd_flash_write((uint32_t *)dst, src, n);
+        if (operation_wait(result)) {
+            dst += n * 4;
+            src += n;
+            num_words -= n;
+        }
+    }
+}
+
 void flash_write_bytes(uint32_t dst, const uint8_t *src, uint32_t num_bytes) {
     const uint8_t *src_end = src + num_bytes;
 
@@ -129,4 +146,4 @@ void flash_write_bytes(uint32_t dst, const uint8_t *src, uint32_t num_bytes) {
     }
 }
 
-#endif // (MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE || MICROPY_MBFS) && BLUETOOTH_SD
+#endif // (MICROPY_HW_ENABLE_INTERNAL_FLASH_STORAGE || MICROPY_MBFS || MICROPY_VFS_ROM) && BLUETOOTH_SD

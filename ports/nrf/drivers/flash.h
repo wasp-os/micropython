@@ -55,6 +55,7 @@ typedef enum {
 void flash_page_erase(uint32_t address);
 void flash_write_byte(uint32_t address, uint8_t value);
 void flash_write_bytes(uint32_t address, const uint8_t *src, uint32_t num_bytes);
+void flash_write_words(uint32_t address, const uint32_t *src, uint32_t num_words);
 void flash_operation_finished(flash_state_t result);
 
 #else
@@ -62,6 +63,7 @@ void flash_operation_finished(flash_state_t result);
 #define flash_page_erase nrfx_nvmc_page_erase
 #define flash_write_byte nrfx_nvmc_byte_write
 #define flash_write_bytes nrfx_nvmc_bytes_write
+#define flash_write_words nrfx_nvmc_words_write
 
 #endif
 

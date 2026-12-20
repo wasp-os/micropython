@@ -246,6 +246,7 @@ SRC_NRFX += \
 
 SRC_C += \
 	main.c \
+	vfs_rom_ioctl.c \
 	mphalport.c \
 	help.c \
 	gccollect.c \
