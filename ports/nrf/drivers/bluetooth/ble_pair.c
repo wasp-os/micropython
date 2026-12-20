@@ -16,6 +16,7 @@
  *   'A' pairing done (status byte, 0 for success: then store the bonds;
  *       0xff if the link dropped or pairing was cancelled; then 1 if LE
  *       Secure Connections were used)
+ * and those ble_ancs.c adds.
  */
 
 #if BLUETOOTH_SD
@@ -23,6 +24,7 @@
 #include <string.h>
 #include "py/runtime.h"
 #include "ble_pair.h"
+#include "ble_ancs.h"
 
 #if MICROPY_PY_BLE_PAIR
 
@@ -334,7 +336,13 @@ bool ble_pair_on_ble_evt(ble_evt_t *p_ble_evt) {
             return false;
 
         case BLE_GAP_EVT_SEC_PARAMS_REQUEST: {
-            if (m_pairing == NULL) {
+            bool refuse = m_pairing == NULL;
+            #if !MICROPY_HW_NUS_SECURE
+            // Without a secured console, pair only with a phone that has
+            // ANCS (or may have: iOS can ask before the search is done)
+            refuse = refuse || !ble_ancs_found();
+            #endif
+            if (refuse) {
                 (void)sd_ble_gap_sec_params_reply(conn,
                     BLE_GAP_SEC_STATUS_PAIRING_NOT_SUPP, NULL, NULL);
                 return true;

@@ -34,6 +34,7 @@
 #include "py/runtime.h"
 #include "ble_drv.h"
 #include "ble_pair.h"
+#include "ble_ancs.h"
 #include "nrf_sdm.h"
 #include "nrf_error.h"
 #include "ble_gap.h"
@@ -439,6 +440,15 @@ bool ble_drv_characteristic_add(ubluepy_characteristic_obj_t * p_char_obj) {
     return true;
 }
 
+// Sent to a central that asks for more than the advertisement
+static uint8_t *m_scan_rsp;
+static uint8_t m_scan_rsp_len;
+
+void ble_drv_scan_rsp_set(uint8_t *data, uint8_t len) {
+    m_scan_rsp = data;
+    m_scan_rsp_len = len;
+}
+
 bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params) {
     SD_TEST_OR_ENABLE();
 
@@ -611,8 +621,8 @@ bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params) {
     const ble_gap_adv_data_t m_adv_data = {
         .adv_data.p_data      = adv_data,
         .adv_data.len         = byte_pos,
-        .scan_rsp_data.p_data = NULL,
-        .scan_rsp_data.len    = 0
+        .scan_rsp_data.p_data = m_scan_rsp,
+        .scan_rsp_data.len    = m_scan_rsp_len
     };
 #endif
 
@@ -1021,6 +1031,11 @@ static void tx_complete(uint8_t count) {
 static void ble_evt_handler(ble_evt_t * p_ble_evt) {
 #if MICROPY_PY_BLE_PAIR
     if (ble_pair_on_ble_evt(p_ble_evt)) {
+        return;
+    }
+#endif
+#if MICROPY_PY_BLE_ANCS
+    if (ble_ancs_on_ble_evt(p_ble_evt)) {
         return;
     }
 #endif

@@ -35,7 +35,7 @@
 #include "ble_drv.h"
 #if MICROPY_PY_BLE_NUS
 #include "ble_uart.h"
-#include "ble_pair.h"
+#include "ble_ancs.h"
 #endif
 
 /// \method enable()
@@ -123,6 +123,50 @@ static mp_obj_t ble_obj_pair_cancel(void) {
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_pair_cancel_obj, ble_obj_pair_cancel);
 #endif
 
+#if MICROPY_PY_BLE_ANCS
+/// \method ancs_write(command)
+/// Write a Control Point command; False if not ready or still busy.
+static mp_obj_t ble_obj_ancs_write(mp_obj_t command) {
+    mp_buffer_info_t bufinfo;
+    mp_get_buffer_raise(command, &bufinfo, MP_BUFFER_READ);
+    return mp_obj_new_bool(ble_ancs_write(bufinfo.buf, bufinfo.len));
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(ble_obj_ancs_write_obj, ble_obj_ancs_write);
+
+// None without AMS, else whether it went out (False: busy, try again)
+static mp_obj_t ams_result(int r) {
+    return r < 0 ? mp_const_none : mp_obj_new_bool(r);
+}
+
+/// \method ams_command(command)
+/// Send an Apple Media Service Remote Command (0 play, 1 pause, 3 next,
+/// 4 previous, 5 volume up, 6 volume down, ...).
+static mp_obj_t ble_obj_ams_command(mp_obj_t command) {
+    return ams_result(ble_ams_command(mp_obj_get_int(command)));
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(ble_obj_ams_command_obj, ble_obj_ams_command);
+
+/// \method ams_fetch(entity, attribute)
+/// Ask for the whole value of an attribute that came cut short.
+static mp_obj_t ble_obj_ams_fetch(mp_obj_t entity, mp_obj_t attribute) {
+    return ams_result(ble_ams_fetch(mp_obj_get_int(entity), mp_obj_get_int(attribute)));
+}
+static MP_DEFINE_CONST_FUN_OBJ_2(ble_obj_ams_fetch_obj, ble_obj_ams_fetch);
+
+/// \method ancs_status()
+/// How far setting up ANCS, the time and AMS got: (state, steps, error),
+/// for finding out why something does not work.
+static mp_obj_t ble_obj_ancs_status(void) {
+    uint8_t state;
+    uint16_t steps, error;
+    ble_ancs_status(&state, &steps, &error);
+    mp_obj_t t[3] = { MP_OBJ_NEW_SMALL_INT(state), MP_OBJ_NEW_SMALL_INT(steps),
+                      MP_OBJ_NEW_SMALL_INT(error) };
+    return mp_obj_new_tuple(3, t);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_ancs_status_obj, ble_obj_ancs_status);
+#endif
+
 /// \method mtu()
 /// The ATT MTU: (agreed on this connection, the most this build takes,
 /// the RAM start the SoftDevice asked for).
@@ -167,6 +211,12 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_pair), MP_ROM_PTR(&ble_obj_pair_obj) },
     { MP_ROM_QSTR(MP_QSTR_pair_read), MP_ROM_PTR(&ble_obj_pair_read_obj) },
     { MP_ROM_QSTR(MP_QSTR_pair_cancel), MP_ROM_PTR(&ble_obj_pair_cancel_obj) },
+    #endif
+    #if MICROPY_PY_BLE_ANCS
+    { MP_ROM_QSTR(MP_QSTR_ancs_write), MP_ROM_PTR(&ble_obj_ancs_write_obj) },
+    { MP_ROM_QSTR(MP_QSTR_ams_command), MP_ROM_PTR(&ble_obj_ams_command_obj) },
+    { MP_ROM_QSTR(MP_QSTR_ams_fetch), MP_ROM_PTR(&ble_obj_ams_fetch_obj) },
+    { MP_ROM_QSTR(MP_QSTR_ancs_status), MP_ROM_PTR(&ble_obj_ancs_status_obj) },
     #endif
     { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },

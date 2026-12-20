@@ -93,6 +93,8 @@ bool ble_drv_advertise_data(ubluepy_advertise_data_t * p_adv_params);
 
 void ble_drv_advertise_stop(void);
 
+void ble_drv_scan_rsp_set(uint8_t *data, uint8_t len);
+
 // Whether the console takes only links encrypted after pairing with a PIN
 #ifndef MICROPY_HW_NUS_SECURE
 #define MICROPY_HW_NUS_SECURE (0)

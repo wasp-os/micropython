@@ -29,7 +29,7 @@
 #include <string.h>
 #include "ble_uart.h"
 #include "ringbuffer.h"
-#include "ble_pair.h"
+#include "ble_ancs.h"
 #include "shared/runtime/interrupt_char.h"
 #include "py/mphal.h"
 #include "py/runtime.h"
@@ -218,6 +218,9 @@ void ble_uart_init0(void) {
 
     #if MICROPY_PY_BLE_PAIR
     ble_pair_start();
+    #endif
+    #if MICROPY_PY_BLE_ANCS
+    ble_ancs_start();
     #endif
 
     uuid_obj_service.uuid_vs_idx = uuid_vs_idx;

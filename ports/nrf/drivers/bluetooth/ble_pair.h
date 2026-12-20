@@ -17,9 +17,18 @@
 #define MICROPY_HW_NUS_SECURE (0)
 #endif
 
-// Pairing with a PIN, bonds and the event queue, for a secured console
+#ifndef MICROPY_PY_BLE_ANCS
+#define MICROPY_PY_BLE_ANCS (0)
+#endif
+
+// Pairing with a PIN, bonds and the event queue: for a secured console
+// or for ANCS, which an iPhone only offers to a paired watch
 #ifndef MICROPY_PY_BLE_PAIR
-#define MICROPY_PY_BLE_PAIR (MICROPY_HW_NUS_SECURE)
+#define MICROPY_PY_BLE_PAIR (MICROPY_HW_NUS_SECURE || MICROPY_PY_BLE_ANCS)
+#endif
+
+#if MICROPY_PY_BLE_ANCS && !MICROPY_PY_BLE_PAIR
+#error "MICROPY_PY_BLE_ANCS needs MICROPY_PY_BLE_PAIR"
 #endif
 
 // LE Secure Connections pairing; the Makefile sets it with MICROPY_BLE_LESC=1

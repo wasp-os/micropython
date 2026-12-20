@@ -258,6 +258,7 @@ SRC_C += \
 	drivers/bluetooth/ble_drv.c \
 	drivers/bluetooth/ble_uart.c \
 	drivers/bluetooth/ble_pair.c \
+	drivers/bluetooth/ble_ancs.c \
 	$(wildcard $(BOARD_DIR)/*.c) \
 
 ifeq ($(MICROPY_BLE_LESC),1)
