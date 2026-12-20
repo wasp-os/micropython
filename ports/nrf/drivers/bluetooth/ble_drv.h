@@ -72,6 +72,9 @@ typedef void (*ble_drv_disc_add_service_callback_t)(mp_obj_t self, ble_drv_servi
 typedef void (*ble_drv_disc_add_char_callback_t)(mp_obj_t self, ble_drv_char_data_t * p_desc_data);
 typedef void (*ble_drv_gattc_char_data_callback_t)(mp_obj_t self, uint16_t length, uint8_t * p_data);
 
+extern uint16_t ble_drv_att_mtu, ble_drv_att_mtu_now;
+extern uint32_t ble_drv_ram_needed;
+
 uint32_t ble_drv_stack_enable(void);
 
 void ble_drv_stack_disable(void);

@@ -22,7 +22,9 @@
 #define BLUETOOTH_WEBBLUETOOTH_REPL     (0)
 #define MICROPY_PY_UBLUEPY              (1)
 #define MICROPY_PY_UBLUEPY_PERIPHERAL   (1)
+#ifndef MICROPY_PY_UBLUEPY_CENTRAL
 #define MICROPY_PY_UBLUEPY_CENTRAL      (1)
+#endif
 
 #elif (BLUETOOTH_SD == 140)
 
@@ -30,7 +32,9 @@
 #define BLUETOOTH_WEBBLUETOOTH_REPL     (0)
 #define MICROPY_PY_UBLUEPY              (1)
 #define MICROPY_PY_UBLUEPY_PERIPHERAL   (1)
+#ifndef MICROPY_PY_UBLUEPY_CENTRAL
 #define MICROPY_PY_UBLUEPY_CENTRAL      (1)
+#endif
 
 #else
 #error "SD not supported"

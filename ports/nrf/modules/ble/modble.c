@@ -96,6 +96,16 @@ static mp_obj_t ble_obj_repl_advertise(size_t n_args, const mp_obj_t *args) {
 }
 static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(ble_obj_repl_advertise_obj, 0, 1, ble_obj_repl_advertise);
 
+/// \method mtu()
+/// The ATT MTU: (agreed on this connection, the most this build takes,
+/// the RAM start the SoftDevice asked for).
+static mp_obj_t ble_obj_mtu(void) {
+    mp_obj_t t[3] = { MP_OBJ_NEW_SMALL_INT(ble_drv_att_mtu_now), MP_OBJ_NEW_SMALL_INT(ble_drv_att_mtu),
+                      mp_obj_new_int_from_uint(ble_drv_ram_needed) };
+    return mp_obj_new_tuple(3, t);
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_mtu_obj, ble_obj_mtu);
+
 /// \method repl_disconnect()
 /// Disconnect a host connected to the BLE REPL.
 static mp_obj_t ble_obj_repl_disconnect(void) {
@@ -125,6 +135,7 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_address),  MP_ROM_PTR(&ble_obj_address_obj) },
     #if MICROPY_PY_BLE_NUS
     { MP_ROM_QSTR(MP_QSTR_repl_advertise), MP_ROM_PTR(&ble_obj_repl_advertise_obj) },
+    { MP_ROM_QSTR(MP_QSTR_mtu), MP_ROM_PTR(&ble_obj_mtu_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },
     #endif

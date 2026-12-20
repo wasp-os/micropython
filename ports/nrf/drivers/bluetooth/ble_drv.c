@@ -72,6 +72,15 @@
 #else
   #define MAX_TX_IN_PROGRESS         (10)
 #endif
+// The ATT MTU to ask for, so that a phone sends long values in one piece.
+// The default instead if the SoftDevice wants more RAM than it gets.
+#ifndef BLE_DRV_ATT_MTU
+#define BLE_DRV_ATT_MTU (100)
+#endif
+uint16_t ble_drv_att_mtu = 23;      // The most this build accepts
+uint16_t ble_drv_att_mtu_now = 23;  // Agreed on this connection
+uint32_t ble_drv_ram_needed;        // What the SoftDevice asked for
+
 #if !defined(GATT_MTU_SIZE_DEFAULT) && defined(BLE_GATT_ATT_MTU_DEFAULT)
   #define GATT_MTU_SIZE_DEFAULT BLE_GATT_ATT_MTU_DEFAULT
 #endif
@@ -182,7 +191,8 @@ uint32_t ble_drv_stack_enable(void) {
     extern uint32_t _sd_ram;
     uint32_t app_ram_start_cfg = 0x20000000 + (uint32_t)&_sd_ram;
     ble_conf.conn_cfg.conn_cfg_tag                     = BLE_DRV_CONN_CONFIG_TAG;
-    ble_conf.conn_cfg.params.gap_conn_cfg.conn_count   = 2;
+    // Without the central role, one link is all we need
+    ble_conf.conn_cfg.params.gap_conn_cfg.conn_count   = MICROPY_PY_UBLUEPY_CENTRAL ? 2 : 1;
     ble_conf.conn_cfg.params.gap_conn_cfg.event_length = 3;
     err_code = sd_ble_cfg_set(BLE_CONN_CFG_GAP, &ble_conf, app_ram_start_cfg);
 
@@ -191,7 +201,7 @@ uint32_t ble_drv_stack_enable(void) {
     memset(&ble_conf, 0, sizeof(ble_conf));
 
     ble_conf.gap_cfg.role_count_cfg.periph_role_count   = 1;
-    ble_conf.gap_cfg.role_count_cfg.central_role_count  = 1;
+    ble_conf.gap_cfg.role_count_cfg.central_role_count  = MICROPY_PY_UBLUEPY_CENTRAL ? 1 : 0;
     ble_conf.gap_cfg.role_count_cfg.central_sec_count   = 0;
     err_code = sd_ble_cfg_set(BLE_GAP_CFG_ROLE_COUNT, &ble_conf, app_ram_start_cfg);
 
@@ -208,9 +218,23 @@ uint32_t ble_drv_stack_enable(void) {
 #if (BLUETOOTH_SD == 110)
     err_code = sd_ble_enable(&ble_enable_params);
 #else
-    uint32_t app_ram_start = app_ram_start_cfg;
-    err_code = sd_ble_enable(&app_ram_start);
-    BLE_DRIVER_LOG("BLE ram size: " UINT_FMT "\n", (uint16_t)app_ram_start);
+    // The larger ATT MTU first, then the default, so that Bluetooth (and
+    // with it updates) works even if the larger one doesn't fit
+    uint16_t mtus[] = { BLE_DRV_ATT_MTU, BLE_GATT_ATT_MTU_DEFAULT };
+    for (int i = 0; i < 2; i++) {
+        memset(&ble_conf, 0, sizeof(ble_conf));
+        ble_conf.conn_cfg.conn_cfg_tag                 = BLE_DRV_CONN_CONFIG_TAG;
+        ble_conf.conn_cfg.params.gatt_conn_cfg.att_mtu = mtus[i];
+        (void)sd_ble_cfg_set(BLE_CONN_CFG_GATT, &ble_conf, app_ram_start_cfg);
+        uint32_t app_ram_start = app_ram_start_cfg;
+        err_code = sd_ble_enable(&app_ram_start);
+        ble_drv_ram_needed = app_ram_start;
+        BLE_DRIVER_LOG("BLE ram size: " UINT_FMT "\n", (uint16_t)app_ram_start);
+        if (err_code == NRF_SUCCESS) {
+            ble_drv_att_mtu = mtus[i];
+            break;
+        }
+    }
 #endif
 
     BLE_DRIVER_LOG("BLE enable status: " UINT_FMT "\n", (uint16_t)err_code);
@@ -382,14 +406,19 @@ bool ble_drv_characteristic_add(ubluepy_characteristic_obj_t * p_char_obj) {
     attr_char_value.p_attr_md = &attr_md;
     attr_char_value.init_len  = sizeof(uint8_t);
     attr_char_value.init_offs = 0;
-    attr_char_value.max_len   = (GATT_MTU_SIZE_DEFAULT - 3);
+    attr_char_value.max_len   = ble_drv_att_mtu - 3;
 
     ble_gatts_char_handles_t handles;
 
-    if (sd_ble_gatts_characteristic_add(p_char_obj->service_handle,
-                                        &char_md,
-                                        &attr_char_value,
-                                        &handles) != 0) {
+    uint32_t err = sd_ble_gatts_characteristic_add(p_char_obj->service_handle,
+                                                   &char_md, &attr_char_value, &handles);
+    if (err != 0 && attr_char_value.max_len > GATT_MTU_SIZE_DEFAULT - 3) {
+        // No room in the attribute table for the longer value
+        attr_char_value.max_len = GATT_MTU_SIZE_DEFAULT - 3;
+        err = sd_ble_gatts_characteristic_add(p_char_obj->service_handle,
+                                              &char_md, &attr_char_value, &handles);
+    }
+    if (err != 0) {
         mp_raise_msg(&mp_type_OSError, MP_ERROR_TEXT("can't add Characteristic"));
     }
 
@@ -990,6 +1019,7 @@ static void ble_evt_handler(ble_evt_t * p_ble_evt) {
 // L2CAP  0x70 -> 0x8F
     switch (p_ble_evt->header.evt_id) {
         case BLE_GAP_EVT_CONNECTED:
+            ble_drv_att_mtu_now = BLE_GATT_ATT_MTU_DEFAULT;
             BLE_DRIVER_LOG("GAP CONNECT\n");
             m_adv_in_progress = false;
             gap_event_handler(mp_gap_observer, p_ble_evt->header.evt_id, p_ble_evt->evt.gap_evt.conn_handle, p_ble_evt->header.evt_len - (2 * sizeof(uint16_t)), NULL);
@@ -1166,7 +1196,14 @@ static void ble_evt_handler(ble_evt_t * p_ble_evt) {
 
         case BLE_GATTS_EVT_EXCHANGE_MTU_REQUEST:
             BLE_DRIVER_LOG("GATTS EVT EXCHANGE MTU REQUEST\n");
-            (void)sd_ble_gatts_exchange_mtu_reply(p_ble_evt->evt.gatts_evt.conn_handle, 23); // MAX MTU size
+        {
+            uint16_t client = p_ble_evt->evt.gatts_evt.params.exchange_mtu_request.client_rx_mtu;
+            (void)sd_ble_gatts_exchange_mtu_reply(p_ble_evt->evt.gatts_evt.conn_handle, ble_drv_att_mtu);
+            ble_drv_att_mtu_now = client < ble_drv_att_mtu ? client : ble_drv_att_mtu;
+            if (ble_drv_att_mtu_now < BLE_GATT_ATT_MTU_DEFAULT) {
+                ble_drv_att_mtu_now = BLE_GATT_ATT_MTU_DEFAULT;
+            }
+        }
             break;
 
         case BLE_GAP_EVT_DATA_LENGTH_UPDATE_REQUEST:
@@ -1200,7 +1237,9 @@ static void ble_evt_handler(ble_evt_t * p_ble_evt) {
     }
 }
 
-static uint8_t m_ble_evt_buf[sizeof(ble_evt_t) + (GATT_MTU_SIZE_DEFAULT)] __attribute__ ((aligned (4)));
+// Room for the largest event, a write or notification of a full ATT MTU:
+// a smaller buffer leaves such an event at the head of the queue for good
+static uint8_t m_ble_evt_buf[sizeof(ble_evt_t) + (BLE_DRV_ATT_MTU)] __attribute__ ((aligned (4)));
 
 #ifdef NRF51
 void SWI2_IRQHandler(void) {
