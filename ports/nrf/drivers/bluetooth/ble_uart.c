@@ -28,7 +28,7 @@
 
 #include <string.h>
 #include "ble_uart.h"
-#include "ringbuffer.h"
+#include "mphalport.h"
 #include "shared/runtime/interrupt_char.h"
 #include "py/mphal.h"
 #include "py/runtime.h"
@@ -91,27 +91,11 @@ static volatile bool m_connected;
 // Whether to advertise, so that hosts can find the console and connect
 static volatile bool m_advertise = true;
 
-ringBuffer_typedef(uint8_t, ringbuffer_t);
-
-static ringbuffer_t   m_rx_ring_buffer;
-static ringbuffer_t * mp_rx_ring_buffer = &m_rx_ring_buffer;
-// One slot more than it holds: ringbuffer.h keeps one free.
-static uint8_t        m_rx_ring_buffer_data[MICROPY_HW_NUS_RX_BUFFER_SIZE + 1];
-
 static ubluepy_advertise_data_t m_adv_data_uart_service;
 
 #if BLUETOOTH_WEBBLUETOOTH_REPL
 static ubluepy_advertise_data_t m_adv_data_eddystone_url;
 #endif // BLUETOOTH_WEBBLUETOOTH_REPL
-
-int mp_ble_uart_stdin_rx_chr(void) {
-    if (ble_uart_enabled() && !isBufferEmpty(mp_rx_ring_buffer)) {
-        uint8_t byte = -1;
-        bufferRead(mp_rx_ring_buffer, byte);
-        return (int)byte;
-    }
-    return -1;
-}
 
 mp_uint_t mp_ble_uart_stdout_tx_strn(const char *str, size_t len) {
     // Not connected: drop output
@@ -157,7 +141,7 @@ void ble_uart_tx_char(char c) {
 uintptr_t mp_ble_uart_stdio_poll(uintptr_t poll_flags) {
     uintptr_t ret = 0;
     if ((poll_flags & MP_STREAM_POLL_RD) && ble_uart_enabled()
-        && !isBufferEmpty(mp_rx_ring_buffer)) {
+        && ringbuf_avail(&stdin_ringbuf)) {
         ret |= MP_STREAM_POLL_RD;
     }
     if ((poll_flags & MP_STREAM_POLL_WR) && ble_uart_enabled()) {
@@ -194,13 +178,12 @@ static void gatts_event_handler(mp_obj_t self_in, uint16_t event_id, uint16_t at
             for (uint16_t i = 0; i < length; i++) {
                 #if MICROPY_KBD_EXCEPTION
                 if (data[i] == mp_interrupt_char) {
-                    m_rx_ring_buffer.start = 0;
-                    m_rx_ring_buffer.end = 0;
+                    ringbuf_reset(&stdin_ringbuf);
                     mp_sched_keyboard_interrupt();
                 } else
                 #endif
                 {
-                    bufferWrite(mp_rx_ring_buffer, data[i]);
+                    ringbuf_put(&stdin_ringbuf, data[i]);
                 }
             }
         }
@@ -274,12 +257,6 @@ void ble_uart_init0(void) {
 #endif
 
     m_cccd_enabled = false;
-
-    // initialize ring buffer
-    m_rx_ring_buffer.size = sizeof(m_rx_ring_buffer_data);
-    m_rx_ring_buffer.start = 0;
-    m_rx_ring_buffer.end = 0;
-    m_rx_ring_buffer.elems = m_rx_ring_buffer_data;
 
     m_connected = false;
 

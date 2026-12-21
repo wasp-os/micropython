@@ -236,12 +236,6 @@ int mp_hal_stdin_rx_chr(void) {
         if (c != -1) {
             return c;
         }
-        #if MICROPY_PY_BLE_NUS
-        c = mp_ble_uart_stdin_rx_chr();
-        if (c != -1) {
-            return c;
-        }
-        #endif
         #if MICROPY_PY_OS_DUPTERM
         int dupterm_c = mp_os_dupterm_rx_chr();
         if (dupterm_c >= 0) {
