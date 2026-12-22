@@ -35,6 +35,7 @@ void ble_pair_start(void);
 bool ble_pair_on_ble_evt(ble_evt_t *p_ble_evt);
 void ble_pair_push(uint8_t tag, const uint8_t *data, uint8_t len);
 void ble_pair_authenticate(uint16_t conn);
+bool ble_pair_cancel(void);
 
 #include "py/obj.h"
 void ble_pair_callback_set(mp_obj_t callback, mp_obj_t queue, mp_obj_t bonds);

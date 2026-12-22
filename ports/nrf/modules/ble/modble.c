@@ -114,6 +114,13 @@ static mp_obj_t ble_obj_pair_read(void) {
     return ble_pair_read();
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_pair_read_obj, ble_obj_pair_read);
+
+/// \method pair_cancel()
+/// Hang up on a host that is pairing; False if none is.
+static mp_obj_t ble_obj_pair_cancel(void) {
+    return mp_obj_new_bool(ble_pair_cancel());
+}
+static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_pair_cancel_obj, ble_obj_pair_cancel);
 #endif
 
 /// \method mtu()
@@ -159,6 +166,7 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     #if MICROPY_PY_BLE_PAIR
     { MP_ROM_QSTR(MP_QSTR_pair), MP_ROM_PTR(&ble_obj_pair_obj) },
     { MP_ROM_QSTR(MP_QSTR_pair_read), MP_ROM_PTR(&ble_obj_pair_read_obj) },
+    { MP_ROM_QSTR(MP_QSTR_pair_cancel), MP_ROM_PTR(&ble_obj_pair_cancel_obj) },
     #endif
     { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },

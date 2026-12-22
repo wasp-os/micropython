@@ -14,7 +14,8 @@
  * Records are a tag, a length and that many bytes:
  *   'P' PIN to show (6 ASCII digits)
  *   'A' pairing done (status byte, 0 for success: then store the bonds;
- *       then 1 if LE Secure Connections were used)
+ *       0xff if the link dropped or pairing was cancelled; then 1 if LE
+ *       Secure Connections were used)
  */
 
 #if BLUETOOTH_SD
@@ -70,6 +71,7 @@ typedef struct {
     #endif
     ble_gap_addr_t peer_addr;   // Whoever is connected
     bond_t new_bond;            // Filled in while pairing
+    uint16_t conn;              // The link pairing runs on, or none
 } pairing_t;
 
 // Bonded hosts, oldest first; an empty slot is zero
@@ -125,6 +127,7 @@ void ble_pair_start(void) {
     if (m_pairing == NULL) {
         m_pairing = m_new0(pairing_t, 1);
         MP_STATE_PORT(ble_pair_state) = m_pairing;
+        m_pairing->conn = BLE_CONN_HANDLE_INVALID;
     }
     #if MICROPY_PY_BLE_LESC
     uECC_set_rng(rng);
@@ -262,6 +265,16 @@ static void bond_add(void) {
     m_bonds[i] = m_pairing->new_bond;
 }
 
+// Hang up on a host that is pairing; false if none is
+bool ble_pair_cancel(void) {
+    if (m_pairing == NULL || m_pairing->conn == BLE_CONN_HANDLE_INVALID) {
+        return false;
+    }
+    (void)sd_ble_gap_disconnect(m_pairing->conn,
+                                BLE_HCI_REMOTE_USER_TERMINATED_CONNECTION);
+    return true;
+}
+
 static void sec_params(ble_gap_sec_params_t *params) {
     *params = m_sec_params;
     #if MICROPY_PY_BLE_LESC
@@ -287,6 +300,16 @@ bool ble_pair_on_ble_evt(ble_evt_t *p_ble_evt) {
             }
             return false;
 
+        case BLE_GAP_EVT_DISCONNECTED:
+            // The link dropped while pairing: the SoftDevice may not say
+            // that pairing ended, so that the PIN would stay on the screen
+            if (m_pairing && m_pairing->conn == conn) {
+                m_pairing->conn = BLE_CONN_HANDLE_INVALID;
+                uint8_t status[2] = { 0xff, 0 };
+                ble_pair_push('A', status, sizeof(status));
+            }
+            return false;
+
         case BLE_GAP_EVT_SEC_PARAMS_REQUEST: {
             if (m_pairing == NULL) {
                 (void)sd_ble_gap_sec_params_reply(conn,
@@ -305,8 +328,10 @@ bool ble_pair_on_ble_evt(ble_evt_t *p_ble_evt) {
             #endif
             ble_gap_sec_params_t params;
             sec_params(&params);
-            (void)sd_ble_gap_sec_params_reply(conn, BLE_GAP_SEC_STATUS_SUCCESS,
-                &params, &keyset);
+            if (sd_ble_gap_sec_params_reply(conn, BLE_GAP_SEC_STATUS_SUCCESS,
+                    &params, &keyset) == NRF_SUCCESS) {
+                m_pairing->conn = conn;
+            }
             return true;
         }
 
@@ -349,6 +374,9 @@ bool ble_pair_on_ble_evt(ble_evt_t *p_ble_evt) {
                     b->id.id_addr_info = m_pairing->peer_addr;
                 }
                 bond_add();
+            }
+            if (m_pairing) {
+                m_pairing->conn = BLE_CONN_HANDLE_INVALID;
             }
             uint8_t status[2] = { auth->auth_status, auth->lesc };
             ble_pair_push('A', status, sizeof(status));
