@@ -120,6 +120,18 @@ static mp_obj_t ble_obj_repl_connected(void) {
     return mp_obj_new_bool(ble_uart_connected());
 }
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_repl_connected_obj, ble_obj_repl_connected);
+
+static mp_obj_t ble_obj_battery_level(mp_obj_t level_obj) {
+    mp_int_t level = mp_obj_get_int(level_obj);
+    if (level < 0) {
+        level = 0;
+    } else if (level > 100) {
+        level = 100;
+    }
+    ble_uart_battery_level_set((uint8_t)level);
+    return mp_const_none;
+}
+static MP_DEFINE_CONST_FUN_OBJ_1(ble_obj_battery_level_obj, ble_obj_battery_level);
 #endif
 
 static MP_DEFINE_CONST_FUN_OBJ_0(ble_obj_enable_obj, ble_obj_enable);
@@ -138,6 +150,7 @@ static const mp_rom_map_elem_t ble_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR_mtu), MP_ROM_PTR(&ble_obj_mtu_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_disconnect), MP_ROM_PTR(&ble_obj_repl_disconnect_obj) },
     { MP_ROM_QSTR(MP_QSTR_repl_connected), MP_ROM_PTR(&ble_obj_repl_connected_obj) },
+    { MP_ROM_QSTR(MP_QSTR_battery_level), MP_ROM_PTR(&ble_obj_battery_level_obj) },
     #endif
 };
 
