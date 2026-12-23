@@ -86,7 +86,34 @@ static ubluepy_peripheral_obj_t ble_uart_peripheral = {
     .conn_handle = 0xFFFF,
 };
 
+static ubluepy_uuid_obj_t uuid_obj_battery_service = {
+    .base.type = &ubluepy_uuid_type,
+    .type = UBLUEPY_UUID_16_BIT,
+    .value = {0x0f, 0x18}
+};
+
+static ubluepy_uuid_obj_t uuid_obj_char_battery = {
+    .base.type = &ubluepy_uuid_type,
+    .type = UBLUEPY_UUID_16_BIT,
+    .value = {0x19, 0x2a}
+};
+
+static ubluepy_service_obj_t ble_battery_service = {
+    .base.type = &ubluepy_service_type,
+    .p_uuid = &uuid_obj_battery_service,
+    .type = UBLUEPY_SERVICE_PRIMARY
+};
+
+static ubluepy_characteristic_obj_t ble_battery_char_level = {
+    .base.type = &ubluepy_characteristic_type,
+    .p_uuid = &uuid_obj_char_battery,
+    .props = UBLUEPY_PROP_READ | UBLUEPY_PROP_NOTIFY,
+    .attrs = UBLUEPY_ATTR_CCCD,
+};
+
 static volatile bool m_cccd_enabled;
+static volatile bool m_battery_cccd_enabled;
+static uint8_t m_battery_level = 255;
 static volatile bool m_connected;
 // Whether to advertise, so that hosts can find the console and connect
 static volatile bool m_advertise = true;
@@ -177,6 +204,7 @@ static void gap_event_handler(mp_obj_t self_in, uint16_t event_id, uint16_t conn
         self->conn_handle = 0xFFFF;      // invalid connection handle
         m_connected = false;
         m_cccd_enabled = false;
+        m_battery_cccd_enabled = false;
         if (m_advertise) {
             ble_uart_advertise();
         }
@@ -190,6 +218,8 @@ static void gatts_event_handler(mp_obj_t self_in, uint16_t event_id, uint16_t at
     if (event_id == 80) { // gatts write
         if (ble_uart_char_tx.cccd_handle == attr_handle) {
             m_cccd_enabled = true;
+        } else if (ble_battery_char_level.cccd_handle == attr_handle) {
+            m_battery_cccd_enabled = (length >= 1) && (data[0] & 0x01);
         } else if (ble_uart_char_rx.handle == attr_handle) {
             for (uint16_t i = 0; i < length; i++) {
                 #if MICROPY_KBD_EXCEPTION
@@ -241,6 +271,17 @@ void ble_uart_init0(void) {
     mp_obj_list_append(ble_uart_peripheral.service_list, MP_OBJ_FROM_PTR(&ble_uart_service));
     ble_uart_service.p_periph = &ble_uart_peripheral;
 
+    (void)ble_drv_service_add(&ble_battery_service);
+    ble_battery_service.char_list = mp_obj_new_list(0, NULL);
+
+    ble_battery_char_level.service_handle = ble_battery_service.handle;
+    if (ble_drv_characteristic_add(&ble_battery_char_level)) {
+        ble_battery_char_level.p_service = &ble_battery_service;
+    }
+    mp_obj_list_append(ble_battery_service.char_list, MP_OBJ_FROM_PTR(&ble_battery_char_level));
+    mp_obj_list_append(ble_uart_peripheral.service_list, MP_OBJ_FROM_PTR(&ble_battery_service));
+    ble_battery_service.p_periph = &ble_uart_peripheral;
+
     ble_drv_gap_event_handler_set(MP_OBJ_FROM_PTR(&ble_uart_peripheral), gap_event_handler);
     ble_drv_gatts_event_handler_set(MP_OBJ_FROM_PTR(&ble_uart_peripheral), gatts_event_handler);
 
@@ -274,6 +315,7 @@ void ble_uart_init0(void) {
 #endif
 
     m_cccd_enabled = false;
+    m_battery_cccd_enabled = false;
 
     // initialize ring buffer
     m_rx_ring_buffer.size = sizeof(m_rx_ring_buffer_data);
@@ -361,6 +403,28 @@ bool ble_uart_connected(void) {
 
 bool ble_uart_enabled(void) {
     return (m_cccd_enabled);
+}
+
+void ble_uart_battery_level_set(uint8_t level) {
+    if (level > 100) {
+        level = 100;
+    }
+    if (level == m_battery_level || !ble_drv_stack_enabled()) {
+        return;
+    }
+    m_battery_level = level;
+
+    ble_drv_attr_s_write(ble_uart_peripheral.conn_handle,
+                         ble_battery_char_level.handle,
+                         1,
+                         &level);
+
+    if (m_connected && m_battery_cccd_enabled) {
+        ble_drv_attr_s_notify(ble_uart_peripheral.conn_handle,
+                              ble_battery_char_level.handle,
+                              1,
+                              &level);
+    }
 }
 
 #endif // MICROPY_PY_BLE_NUS
