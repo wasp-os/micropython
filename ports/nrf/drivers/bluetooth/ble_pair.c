@@ -220,11 +220,12 @@ static bool is_zero(const uint8_t *p, size_t len) {
 }
 
 // A bond from the old way of pairing is found by its EDIV and rand; one from
-// LE Secure Connections has neither, so by the host's address
+// LE Secure Connections has neither, so by the host's address. Newest first,
+// as older firmware kept a bond for each time a host paired.
 static ble_gap_enc_info_t *bond_find(const ble_gap_evt_sec_info_request_t *req) {
     const ble_gap_master_id_t *id = &req->master_id;
     const ble_gap_addr_t *addr = &req->peer_addr;
-    for (int i = 0; i < m_bonds_count; i++) {
+    for (int i = m_bonds_count - 1; i >= 0; i--) {
         bond_t *b = &m_bonds[i];
         if (!b->key.enc_info.ltk_len) {
             continue;
@@ -249,10 +250,32 @@ static ble_gap_enc_info_t *bond_find(const ble_gap_evt_sec_info_request_t *req) 
     return NULL;
 }
 
-// Keep a new bond in the first empty slot, else drop the oldest
+// Whether two bonds are of the same host: by its identity key, else by
+// its identity address
+static bool same_host(const bond_t *a, const bond_t *b) {
+    if (!is_zero(a->id.id_info.irk, sizeof(a->id.id_info.irk))) {
+        return memcmp(a->id.id_info.irk, b->id.id_info.irk, sizeof(a->id.id_info.irk)) == 0;
+    }
+    return a->id.id_addr_info.addr_type == b->id.id_addr_info.addr_type &&
+           memcmp(a->id.id_addr_info.addr, b->id.id_addr_info.addr, BLE_GAP_ADDR_LEN) == 0;
+}
+
+// Keep a new bond in the first empty slot, else drop the oldest. A host
+// that pairs again drops its old bonds first, so that it does not push out
+// the other hosts.
 static void bond_add(void) {
     if (m_bonds_count == 0) {
         return;
+    }
+    int n = 0;
+    for (int j = 0; j < m_bonds_count; j++) {
+        bond_t *b = &m_bonds[j];
+        if (b->key.enc_info.ltk_len && !same_host(&m_pairing->new_bond, b)) {
+            m_bonds[n++] = *b;
+        }
+    }
+    for (int j = n; j < m_bonds_count; j++) {
+        memset(&m_bonds[j], 0, sizeof(bond_t));
     }
     int i = 0;
     while (i < m_bonds_count && m_bonds[i].key.enc_info.ltk_len) {
